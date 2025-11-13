@@ -1,0 +1,54 @@
+ <!-- HTML Struktur für das UNO-Spiel der Gruppe 3-->
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gruppe 3 UNO</title>
+</head>
+<body>
+  <h1>Gruppe 3 UNO</h1>
+  <h2>Start Game</h2>
+
+  <!--Formular zur Eingabe der 4 Spielernamen. 'Required' stellt sicher, dass alle Felder ausgefüllt werden -->
+  <form id="playerForm">
+    <p>Enter Player Names</p>
+
+    <input type="text" id="p1" name="p1" placeholder="Player 1" required>
+    <input type="text" id="p2" name="p2" placeholder="Player 2" required>
+    <input type="text" id="p3" name="p3" placeholder="Player 3" required>
+    <input type="text" id="p4" name="p4" placeholder="Player 4" required>
+
+    <br><br>
+    <button type="submit">Start Game</button>
+
+    <!-- Fehlernachricht für doppelte/ungültige Namen -->
+    <p id="formError" style="color:#c0392b;"></p>
+  </form>
+
+  <hr>
+
+    <!-- Game board (versteckt bis zum Spielstart) -->
+    <section id="board" style="display:none;">
+  <h2>Board</h2>
+
+  <div>
+    <strong>Next player:</strong> <span id="nextPlayer">—</span>
+  </div>
+
+  <div style="margin:10px 0;">
+    <strong>Top Card:</strong><br>
+    <img id="topCardImg" alt="Top Card" width="90">
+  </div>
+  <div style="margin: 10px 0;">
+  <button id="drawButton">Draw Card</button>
+</div>
+  <h3>Players</h3>
+  <div id="players"></div>
+    </section>
+
+
+  <script src="app.js"></script>
+
+</body>
+</html>
