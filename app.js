@@ -1,25 +1,25 @@
-// Server Basis für Kartenbilder (Auszutauschen gegen eigene Kartenbilder falls gewollt)
+// Server Basis for card images and API calls
 const BASE = "https://nowaunoweb.azurewebsites.net";
 
-// Image URL zu einer Karte generieren
+// generate card image URL based on card properties
 function cardImageUrl(card) {
-  // Defensive guard: falls keine Karte übergeben wurde
+  // Defensive guard in case no card is provided
   if (!card) {
     console.warn("cardImageUrl: no card provided");
     return "";
   }
-  // Colors: Red/Green/Blue/Yellow/Wild müssen den Dateinamen angepasst werden
+  // Colors: Red/Green/Blue/Yellow/Wild ned to be mapped to r/g/b/y/w
   const map = { Red: "r", Green: "g", Blue: "b", Yellow: "y", Wild: "w" };
-  const c = map[card.Color] || "w"; // Runtime Error vermeiden falls Backend unerwartete Farbe sendet -> Wild
+  const c = map[card.Color] || "w"; // avoid undefined colors
 
-  // Wild Cards verwendet spezielles Bild für Wild Draw 4 und normales Wild
+  // Wild Cards use special images
   if (c === "w") {
     const t = (card.Text || "").toString().toUpperCase();
     const isPlus4 = t.includes("4");
     return isPlus4 ? `${BASE}/Content/Cards/wd4.png` : `${BASE}/Content/Cards/wild.png`;
   }
 
-  // Normierung des Texts und Werts der Karte
+  // text and value normalization
   const tNorm = (card.Text || "").toString().toUpperCase().replace(/\s+/g, "");
   const v = Number.isFinite(card.Value) ? card.Value : parseInt(card.Value, 10);
 
@@ -29,67 +29,67 @@ function cardImageUrl(card) {
   if (tNorm === "D2" || tNorm === "DRAW2" || tNorm === "DRAWTWO" || tNorm === "+2")
     return `${BASE}/Content/Cards/${c}d2.png`;
 
-  // Spezifische Werte für Action Cards (Fallback falls Text nicht passt)
+  // Specific Value Mappings
   if (v === 10) return `${BASE}/Content/Cards/${c}s.png`;   // Skip
   if (v === 11) return `${BASE}/Content/Cards/${c}r.png`;   // Reverse
   if (v === 12) return `${BASE}/Content/Cards/${c}d2.png`;  // Draw Two
 
-  // Nummernkarten 0-9
+  // 0-9
   if (v >= 0 && v <= 9) return `${BASE}/Content/Cards/${c}${v}.png`;
 
-  // Fallback: unbekannte Karte
-  console.warn("Unrecognized card payload:", card);
+  // unrecognized card
+  console.warn("Unrecognized card:", card);
   return `${BASE}/Content/Cards/${c}0.png`;
 }
 
-// Helper Funktion für Query Selector zur Bequemlichkeit :)
+// Helper Function for querySelector
 const $ = (sel) => document.querySelector(sel);
 
-// Hilfs-Comparer für Spielernamen (robust gg. Leerzeichen/Case)
+// helpers to compare player names (case-insensitive, trimmed)
 function samePlayer(a, b) {
   const norm = (x) => (x ?? "").toString().trim().toLowerCase();
   return norm(a) === norm(b);
 }
 
-// Render die oberste Karte (Image)
+// Render Top Card
 function renderTopCard(card) {
-  // Defensive guard: falls TopCard nicht geliefert wurde (z.B. bei Draw)
+  // Defensive guard in case no card is provided
   if (!card) {
     console.warn("renderTopCard: no card to render (skipping)");
     return;
   }
   const img = $("#topCardImg");
-  img.src = cardImageUrl(card); // Bildquelle setzen
-  img.alt = `${card.Color} ${card.Text}`; // Falls Alt Text benötigt wird
+  img.src = cardImageUrl(card); // set image source
+  img.alt = `${card.Color} ${card.Text}`; // in case image fails to load
 }
 
-// Render Spielerhand (Images)
+// Render Player Hands
 function renderPlayers(players) {
   const root = $("#players");
   root.innerHTML = ""; // leert den div="players" Container um Duplikate zu vermeiden
 
   players.forEach(p => {
-    //Erstellt einen div für jeden Spieler
+    //create a wrapper div for each player
     const wrapper = document.createElement("div");
     wrapper.style.margin = "10px 0";
 
-    // Erstellt einen div für den Titel mit Spielernamen und Punktzahl
+    // create a title div for player name and score
     const title = document.createElement("div");
     title.innerHTML = `<strong>${p.Player}</strong> (Score: ${p.Score ?? 0})`;
     wrapper.appendChild(title);
 
-    // Erstellt einen div für die Hand mit Kartenbildern
+    // create a div to hold the player's hand with cards
     const hand = document.createElement("div");
 
-    // Loopt durch die Karten des Spielers und fügt Bilder hinzu
-    (p.Cards || []).forEach(card => { // Falls p.Cards undefiniert ist, wird ein leeres Array verwendet um Fehler zu vermeiden
+    // Loopt through each card in the player's hand
+    (p.Cards || []).forEach(card => { // in case p.Cards is undefined use empty array to avoid errors
       const img = document.createElement("img");
       img.src = cardImageUrl(card);
       img.alt = `${card.Color} ${card.Text}`;
       img.width = 60;
       img.style.marginRight = "6px";
 
-      // Nur der aktive Spieler darf Karten klicken
+      // only attach click handler if it's this player's turn
       if (samePlayer(p.Player, window.__nextPlayer)) {
         img.style.cursor = "pointer";
         // DEBUG: Log when we actually attach a handler for this card
@@ -101,21 +101,21 @@ function renderPlayers(players) {
       hand.appendChild(img);
     });
 
-    // Fügt die Hand dem Wrapper hinzu und den Wrapper dem Root Container
+    // add the hand to the wrapper and then to the root
     wrapper.appendChild(hand);
     root.appendChild(wrapper);
   });
 }
 
 
-// Logik um das Formular zu verarbeiten und die Spielernamen zu validieren
+// Logic for handling the player form submission
 const form = document.getElementById("playerForm");
 const errorEl = document.getElementById("formError");
 
 form.addEventListener("submit", (e) => {
-  e.preventDefault(); // Browser Default würde die Seite neu laden und Daten verlieren
+  e.preventDefault(); // Browser Default would reload the page
 
-  // Namen trimmen um unnötige Leerzeichen zu entfernen
+  // trim whitespace from names
   const names = [
     document.getElementById("p1").value.trim(),
     document.getElementById("p2").value.trim(),
@@ -123,35 +123,35 @@ form.addEventListener("submit", (e) => {
     document.getElementById("p4").value.trim()
   ];
 
-  // Prüfen, dass keine leeren Namen dabei sind -> Required im HTML verhindert nicht, dass nur Leerzeichen eingegeben werden
+  // verify all names are filled
   if (names.some(n => n.length === 0)) {
     showError("Please fill in all player names.");
     return;
   }
 
-  // Auf doppelte Namen prüfen -> Set speichert nur einzigartige Werte
+  // check for unique names -> set removes duplicates
   const unique = new Set(names);
   if (unique.size !== names.length) {
     showError("Please use unique names for each player.");
     return;
   }
 
-  // Alles okay -> Fehlermeldung zurücksetzen. Verhindert Anzeige alter Fehler
+  // reset error message
   showError("");
 
-  // Fürs Debuggen: Ausgabe in die Konsole
+  // DEBUG: log player names
   console.log("Spielernamen okay:", names);
 
-  // Spiel starten
+  // start game with provided names
   startGame(names);
 });
 
-// Hilfsfunktion für Fehlermeldungen
+// helper to show error messages
 function showError(msg) {
   errorEl.textContent = msg;
 }
 
-// Lokale Gültigkeitsprüfung -> verhindert unnötige Server-Calls
+// local function to check if a card is playable on top of another
 function isPlayable(card, top) {
   if (!top) return true;
 
@@ -167,11 +167,11 @@ function isPlayable(card, top) {
 
   if (isWildish) return true;
 
-  // Farbvergleich basiert auf der "aktiven Farbe" (bei Wilds vom User gewählt)
+  // colour match is based on active color if set (after Wild play), otherwise top card color
   const topColor = window.__activeColor || top.Color;
   const sameColor = card.Color === topColor;
 
-  // Normiere Aktionsbezeichnungen auf kurze Symbole: R, S, D2, Draw4, Wild
+  // Normalize action texts for comparison
   const norm = (t) => {
     const x = (t || "").toString().toUpperCase().replace(/\s+/g, "");
     if (x === "R" || x === "REVERSE") return "R";
@@ -182,11 +182,11 @@ function isPlayable(card, top) {
     return "";
   };
 
-  // Einheitliche "Face Tokens" für Vergleich erzeugen (Zahlen & Aktionen)
+  // unique token for number or action cards
   const faceToken = (c) => {
     const n = norm(c.Text);
     if (n) return n;
-    // Zahlen 0-9 aus Text oder Value ableiten
+    // get number value
     const fromText = /^\d+$/.test((c.Text || "").toString()) ? parseInt(c.Text, 10) : NaN;
     const fromVal = Number.isFinite(c.Value) ? c.Value : NaN;
     const v = Number.isFinite(fromText) ? fromText : (Number.isFinite(fromVal) ? fromVal : NaN);
@@ -197,7 +197,7 @@ function isPlayable(card, top) {
   return sameColor || sameNumberOrAction;
 }
 
-// --- Exakte CardFace-Mappings (lt. Doku): 0..9, Draw2=10, Skip=11, Reverse=12, Draw4=13, ChangeColor=14
+// Exact CardFace-Mappings (lt. Doku): 0-9, Draw2=10, Skip=11, Reverse=12, Draw4=13, ChangeColor=14
 function valueParam(card) {
   const t = (card.Text || "").toString().toUpperCase().replace(/\s+/g, "");
 
@@ -211,7 +211,7 @@ function valueParam(card) {
   if (t === "D2" || t === "DRAW2" || t === "DRAWTWO" || t === "+2") return 10; // Draw2
   if (t === "S" || t === "SKIP")    return 11; // Skip
   if (t === "R" || t === "REVERSE") return 12; // Reverse
-  // Number cards 0..9
+  // Number cards 0-9
   if (Number.isFinite(card.Value)) return card.Value;
   const n = /^\d+$/.test((card.Text || "")) ? parseInt(card.Text, 10) : null;
   return Number.isFinite(n) ? n : card.Value;
@@ -229,7 +229,7 @@ function equalCard(a, b) {
       && String(a.Value) === String(b.Value);
 }
 
-// Farbauswahl für Wild-Karten
+// color picker for Wild cards
 function pickWildColor() {
   const c = prompt("Choose a color: Red, Green, Blue, Yellow", "Red");
   const norm = (c || "").trim().toLowerCase();
@@ -239,9 +239,41 @@ function pickWildColor() {
   return "Red";
 }
 
-// Funktion zum Spielen einer Karte
+// helpter to refresh all players from server
+async function refreshAllPlayers() {
+  try {
+    const id = window.__gameId;
+    if (!id || !Array.isArray(window.__players)) return;
 
-// Funktion zum Spielen einer Karte
+    const updated = [];
+    for (const p of window.__players) {
+      try {
+        const url = `${BASE}/api/Game/GetCards/${id}?playerName=${encodeURIComponent(p.Player)}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          console.warn("GetCards failed for", p.Player, res.status, res.statusText);
+          updated.push(p);
+          continue;
+        }
+        const pr = await res.json(); // PlayerResponse
+        updated.push({
+          Player: pr.Player || p.Player,
+          Cards: pr.Cards || [],
+          Score: typeof pr.Score === "number" ? pr.Score : (p.Score ?? 0)
+        });
+      } catch (e) {
+        console.warn("GetCards error for", p.Player, e);
+        updated.push(p);
+      }
+    }
+    window.__players = updated;
+    renderPlayers(window.__players);
+  } catch (e) {
+    console.error("Error refreshing players:", e);
+  }
+}
+
+// Function to play a card
 async function playCard(playerName, card, chosenWildColor) {
   try {
     const id = window.__gameId;
@@ -250,17 +282,12 @@ async function playCard(playerName, card, chosenWildColor) {
       return;
     }
 
-    const value = valueParam(card);       // ALWAYS numeric 0..14 (enum backing int)
+    const value = valueParam(card);       // ALWAYS numeric 0-14 
 
-    // WICHTIG: bei Wild-Karten die ORIGINALE card.Color verwenden (z.B. "Black"),
-    // nicht hart "Wild", sonst findet der Server die Karte nicht in der Hand.
     const color = isWildCard(card)
       ? (card.Color || "Wild")
       : (card.Color || "Red");
 
-    // WildColor ist IMMER erforderlich:
-    // - Draw4 / ChangeColor: die gewählte Farbe
-    // - sonst: die Farbe der gespielten Karte (niemals leer)
     const wildColor = isWildCard(card) ? (chosenWildColor || "Red") : color;
 
     const prevTop = window.__topCard;
@@ -285,15 +312,14 @@ async function playCard(playerName, card, chosenWildColor) {
     const data = await res.json();
     console.log("Card played successfully:", data);
 
-    // Falls der Server eine Fehlerstruktur zurückgibt (z.B. { error: "IncorrectPlayer" }),
-    // NICHT weitermachen, sondern die Meldung anzeigen.
+
     if (data && data.error) {
       console.warn("PlayCard logical error from server:", data.error);
       showError(data.error);
       return;
     }
 
-    // TopCard sicher nachladen und nur dann lokal entfernen, wenn sie sich geändert hat
+    // only update top card if it actually changed
     let changed = false;
     try {
       const tcr = await fetch(`${BASE}/api/Game/TopCard/${id}`);
@@ -308,26 +334,26 @@ async function playCard(playerName, card, chosenWildColor) {
     } catch {}
 
     if (!changed) {
-      // Aktion wurde offenbar nicht angewendet -> Karte NICHT entfernen, Hinweis anzeigen
+      // action was refused by server (no change)
       showError("Move did not change the board (server refused the action).");
       return;
     }
 
-    // Nach erfolgreichem Move die aktive Farbe setzen
+    // deternine active color after play
     if (isWildCard(card)) {
-      // Bei Wild/Draw4 gilt die vom User gewählte Farbe
+      // for Wild cards, use the chosen color
       window.__activeColor = wildColor;
     } else if (window.__topCard) {
-      // Sonst einfach die Farbe der obersten Karte
+      // otherwise, use the color of the new top card
       window.__activeColor = window.__topCard.Color || null;
     }
 
-    // --- NEU: Serverantwort nutzen, um Hände/Scores zu aktualisieren ---
+    
     if (Array.isArray(data.Players)) {
-      // Vollständige Spielerliste vom Server (inkl. Strafkarten etc.)
+      // Returned full player list
       window.__players = data.Players;
     } else if (data.Player && Array.isArray(data.Cards) && Array.isArray(window.__players)) {
-      // Einzelner Spieler wurde zurückgegeben (z.B. der, der Karten ziehen musste)
+      // Returned partial update for one player
       const affected = window.__players.find(x => samePlayer(x.Player, data.Player));
       if (affected) {
         affected.Cards = data.Cards;
@@ -335,7 +361,7 @@ async function playCard(playerName, card, chosenWildColor) {
           affected.Score = data.Score;
         }
       }
-      // Zusätzlich sicherstellen, dass die ausgespielte Karte aus der Hand des aktuellen Spielers entfernt wird
+      // Make sure to remove the played card from local state as well
       const current = window.__players.find(x => samePlayer(x.Player, playerName));
       if (current) {
         const idx = (current.Cards || []).findIndex(c =>
@@ -346,7 +372,7 @@ async function playCard(playerName, card, chosenWildColor) {
         if (idx >= 0) current.Cards.splice(idx, 1);
       }
     } else if (Array.isArray(window.__players)) {
-      // Fallback: nur lokale Entfernung wie bisher
+        // No player data returned, just remove the played card from local state
       const p = window.__players.find(x => samePlayer(x.Player, playerName));
       if (p) {
         const idx = (p.Cards || []).findIndex(c =>
@@ -358,13 +384,18 @@ async function playCard(playerName, card, chosenWildColor) {
       }
     }
 
-    // Nächster Spieler (PlayerResponse)
+    // Next Player
     const np = data.NextPlayer || data.Player || window.__nextPlayer;
     window.__nextPlayer = np;
     document.getElementById("nextPlayer").textContent = np;
 
-    // Spieler neu rendern
-    renderPlayers(window.__players);
+    // For Draw2/Draw4 refresh all players from server to get accurate hands
+    if (value === 10 || value === 13) {
+      await refreshAllPlayers();
+    } else {
+      // Render players locally
+      renderPlayers(window.__players);
+    }
 
   } catch (err) {
     console.error("Error playing card:", err);
@@ -373,8 +404,7 @@ async function playCard(playerName, card, chosenWildColor) {
 }
 
 
-// Funktion die aufgerufen wird wenn eine Karte geklickt wird
-
+// Functions to handle card clicks
 async function onCardClick(playerName, card) {
   // DEBUG: log as the very first thing, so we see clicks even if blocked/invalid
   console.log("CLICK (raw):", { playerName, card, nextPlayer: window.__nextPlayer, topCard: window.__topCard });
@@ -384,7 +414,7 @@ async function onCardClick(playerName, card) {
     return;
   }
 
-  // Blockiere das Spielen, wenn das Start-TopCard eine Strafaktion war, die noch "akzeptiert" werden muss
+  // Block playing if awaiting start penalty draw
   if (window.__awaitingStartPenalty && samePlayer(playerName, window.__startPenaltyFor)) {
     showError("You must draw to accept the starting penalty.");
     return;
@@ -394,9 +424,6 @@ async function onCardClick(playerName, card) {
     showError("Invalid move.");
     return;
   }
-
-  // Optional: enable this alert for a quick visual check
-  // if (isWildCard(card)) { alert("Wild detected — will ask for color next."); }
 
   let wildColor = "";
   if (isWildCard(card)) {
@@ -408,57 +435,57 @@ async function onCardClick(playerName, card) {
 
 
 
-// Funktion zum Starten des Spiels
+// Function to start the game
 
 async function startGame(names) {
   try {
-    // Backend API URL zum Spielstart
+    // Backend API URL to start the game
     const url = "https://nowaunoweb.azurewebsites.net/api/Game/Start";
 
-    // POST Anfrage an das Backend senden
+    // send POST request to start the game
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(names)
     });
 
-    // Prüfen ob die Antwort erfolgreich war
+    // check for HTTP errors
     if (!response.ok) {
       throw new Error(`Server error: ${response.statusText}`);
     }
 
-    // Antwortdaten parsen
+    // Parse the response data
     const data = await response.json();
     console.log("Game started successfully:", data);
 
-    // ----- WICHTIG: ZUERST globale Zustände setzen, DANN rendern! -----
+    // set global game state
     window.__gameId = data.Id;
     window.__players = data.Players;
     window.__topCard = data.TopCard;
-    // "Aktive Farbe" initial auf die Startkarte setzen
+    // set active color based on top card
     window.__activeColor = window.__topCard?.Color || null;
-    // Manche Responses benutzen "NextPlayer", manche "Player"
+    // some response may not include NextPlayer, fallback to first player
     window.__nextPlayer = data.NextPlayer || data.Player || names[0];
 
-    // Verstecke das Formular / zeige das Board
+    // hide the form and show the game board
     document.getElementById("playerForm").style.display = "none";
     document.getElementById("board").style.display = "block";
 
-    // Setze den nächsten Spieler im UI
+    // set next player display
     document.getElementById("nextPlayer").textContent = window.__nextPlayer;
 
-    // Jetzt rendern (jetzt ist __nextPlayer schon gesetzt, Karten werden klickbar)
+    // render initial state
     renderTopCard(window.__topCard);
     renderPlayers(window.__players);
 
-    // --- NEU: Start-Strafkarte erkennen und "Draw erforderlich" markieren ---
+    //recognize starting penalty cards
     const topT = (window.__topCard?.Text || "").toString().toUpperCase().replace(/\s+/g, "");
     const isStartD2  = (topT === "D2" || topT === "DRAW2" || topT === "DRAWTWO" || topT === "+2");
     const isStartSKIP = (topT === "S" || topT === "SKIP");
 
     if (isStartD2 || isStartSKIP) {
       window.__awaitingStartPenalty = true;
-      window.__startPenaltyFor = window.__nextPlayer; // der betroffene Spieler muss "ziehen"/akzeptieren
+      window.__startPenaltyFor = window.__nextPlayer; // player who must draw
       showError(isStartD2
         ? "Starting card is +2. You must draw to accept the penalty."
         : "Starting card is Skip. Press Draw to continue.");
@@ -473,10 +500,10 @@ async function startGame(names) {
   }
 }
 
-// Karte ziehen Funktion
+// function to draw a card
 async function drawCard() {
   try {
-    // Hole die GameID
+    // get the current game ID
     const id = window.__gameId;
     if (!id) {
       console.error("No game ID found!");
@@ -484,23 +511,23 @@ async function drawCard() {
       return;
     }
 
-    const url = `https://nowaunoweb.azurewebsites.net/api/Game/DrawCard/${id}`; // Hilfsfunktion für GameID wird hier genutzt
+    const url = `https://nowaunoweb.azurewebsites.net/api/Game/DrawCard/${id}`; // helper URL
     console.log("Drawing card from:", url);
 
-    // Backend API Aufruf zum Karten ziehen
+    // Backend API Call to draw a card
     const response = await fetch(url, { method: "PUT" });
 
     if (!response.ok) {
       throw new Error(`Server error: ${response.statusText}`);
     }
 
-    // Antwortdaten parsen
+    // parse the response data
     const data = await response.json();
 
     console.log("Card drawn successfully:", data);
 
-    // UI aktualisieren
-    // Falls der Server nur teilweise antwortet, aktualisieren wir gezielt.
+    // refresh next player display
+    // in case of DrawCard, NextPlayer may not be provided, so we fallback to Player
     if (data.NextPlayer) {
       document.getElementById("nextPlayer").textContent = data.NextPlayer;
       window.__nextPlayer = data.NextPlayer;
@@ -509,24 +536,24 @@ async function drawCard() {
       window.__nextPlayer = data.Player;
     }
 
-    // Wenn komplette Spielerdaten + TopCard kommen, komplett neu rendern
+    // render full game state if provided
     if (data.Players && data.TopCard) {
       renderTopCard(data.TopCard);
       renderPlayers(data.Players);
       window.__players = data.Players;
       window.__topCard = data.TopCard;
-      // aktive Farbe auf neue TopCard setzen
+      // set active color based on top card 
       window.__activeColor = window.__topCard?.Color || null;
-      // Wenn das ein Start-Penalty-Draw war, nun freigeben
+      // if this was the start-penalty draw, clear the flag
       if (window.__awaitingStartPenalty) {
         window.__awaitingStartPenalty = false;
         window.__startPenaltyFor = "";
-        showError(""); // Hinweis entfernen
+        showError(""); // remove notice
       }
       return;
     }
 
-    // Falls nur { Player, Card } kommt, Hand dieses Spielers lokal erweitern
+    // if only a single card and player is provided, update locally
     if (data.Player && data.Card && Array.isArray(window.__players)) {
       const p = window.__players.find(x => samePlayer(x.Player, data.Player));
       if (p) {
@@ -536,7 +563,7 @@ async function drawCard() {
       renderPlayers(window.__players);
     }
 
-    // TopCard nachziehen, falls nicht geliefert
+    // if TopCard not provided, fetch it
     if (!data.TopCard) {
       try {
         const tcr = await fetch(`${BASE}/api/Game/TopCard/${id}`);
@@ -549,11 +576,11 @@ async function drawCard() {
       } catch {}
     }
 
-    // Falls das der Start-Penalty-Draw war, nach dem Ziehen freigeben
+    // if this was the start-penalty draw, clear the flag
     if (window.__awaitingStartPenalty) {
       window.__awaitingStartPenalty = false;
       window.__startPenaltyFor = "";
-      showError(""); // Hinweis entfernen
+      showError(""); // remove notice
     }
 
   } catch (err) {
@@ -563,7 +590,9 @@ async function drawCard() {
 }
 
 
-// Event Listener für den "Draw Card" Button
+// Event Listener for Draw Button
 document.getElementById("drawButton").addEventListener("click", drawCard);
+
+
 
 
